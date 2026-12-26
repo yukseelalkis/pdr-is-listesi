@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>İş listesi · pdrselcansarilmis.tr</title>
+<style>
+  :root {
+    --bg: #fbf6ec; --card: #fffdf9; --line: #e8dfcc;
+    --ink: #2a271f; --muted: #5d574a;
+    --sage: #4f5c3f; --sage-soft: #dde3cd;
+    --amber: #8a5a12; --amber-soft: #f6e6c8;
+    --red: #9b2c1f; --red-soft: #f7ddd7;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+    font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 760px; margin: 0 auto; padding: 24px 16px 64px; }
+  h1 { font: 600 1.7rem/1.2 Georgia, "Times New Roman", serif; margin: 0 0 4px; color: var(--sage); }
+  .sub { color: var(--muted); margin: 0 0 16px; font-size: .95rem; }
+  .bar { height: 10px; background: var(--sage-soft); border-radius: 99px; overflow: hidden; }
+  .bar > div { height: 100%; background: var(--sage); width: 0; transition: width .3s ease-out; }
+  .stat { display: flex; justify-content: space-between; font-size: .9rem; color: var(--muted); margin: 6px 0 18px; }
+  .filters { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
+  .filters button { font: inherit; font-size: .9rem; min-height: 40px; padding: 6px 14px; border-radius: 99px;
+    border: 1px solid var(--line); background: var(--card); color: var(--ink); cursor: pointer; }
+  .filters button[aria-pressed="true"] { background: var(--sage); border-color: var(--sage); color: #fff; }
+  .filters button:focus-visible, a:focus-visible, summary:focus-visible { outline: 3px solid var(--sage); outline-offset: 2px; }
+  h2 { font: 600 1.1rem/1.3 Georgia, serif; margin: 28px 0 10px; display: flex; gap: 8px; align-items: baseline; }
+  h2 .n { font: .85rem system-ui, sans-serif; color: var(--muted); }
+  h2.late { color: var(--red); } h2.today { color: var(--amber); }
+  ul { list-style: none; margin: 0; padding: 0; }
+  li.item { display: grid; grid-template-columns: 28px 1fr; gap: 10px; background: var(--card);
+    border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; margin-bottom: 8px; }
+  li.late { border-left: 4px solid var(--red); }
+  li.today { border-left: 4px solid var(--amber); }
+  .box { width: 24px; height: 24px; border-radius: 6px; border: 2px solid var(--sage); display: grid;
+    place-items: center; margin-top: 1px; font-size: 15px; color: #fff; }
+  li.done .box { background: var(--sage); }
+  li.done .t { color: var(--muted); text-decoration: line-through; }
+  .t { font-weight: 600; }
+  .meta { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; font-size: .8rem; align-items: center; }
+  .chip { padding: 2px 8px; border-radius: 99px; background: var(--bg); border: 1px solid var(--line); color: var(--muted); }
+  .chip.date { background: var(--sage-soft); border-color: transparent; color: var(--sage); font-weight: 600; }
+  li.late .chip.date { background: var(--red-soft); color: var(--red); }
+  li.today .chip.date { background: var(--amber-soft); color: var(--amber); }
+  .chip.who { color: var(--ink); }
+  .note { font-size: .88rem; color: var(--muted); margin-top: 4px; }
+  .meta a { color: var(--sage); font-weight: 600; margin-left: auto; padding: 4px 0; }
+  details { margin-top: 28px; }
+  summary { font: 600 1.1rem Georgia, serif; cursor: pointer; padding: 6px 0; }
+  .help { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px;
+    font-size: .9rem; color: var(--muted); margin-top: 32px; }
+  .help b { color: var(--ink); }
+  .err { background: var(--red-soft); color: var(--red); padding: 12px 14px; border-radius: 12px; }
+  @media (prefers-reduced-motion: reduce) { .bar > div { transition: none; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>İş listesi</h1>
+  <p class="sub">pdrselcansarilmis.tr · site, Instagram, blog, Google · <span id="bugun"></span></p>
+
+  <div class="bar" role="progressbar" aria-label="Tamamlanan" aria-valuemin="0" aria-valuemax="100" id="bar"><div></div></div>
+  <div class="stat"><span id="oran">Yükleniyor…</span><span id="guncel"></span></div>
+
+  <div class="filters" role="group" aria-label="Kişiye göre" id="f-kim"></div>
+  <div class="filters" role="group" aria-label="Alana göre" id="f-alan"></div>
+
+  <div id="liste" aria-live="polite"></div>
+
+  <div class="help">
+    <b>İşaretlemek için:</b> maddenin yanındaki “GitHub'da aç” → sayfanın altındaki <b>Close issue</b> (telefonda GitHub uygulamasında “Kapat”).
+    Geri almak için <b>Reopen</b>. Bu sayfa her açılışta listeyi GitHub'dan yeniden okur; herkes görebilir, yalnız repoya erişimi olan işaretleyebilir.
+  </div>
+</main>
+
+<script>
+const REPO = "yukseelalkis/pdr-is-listesi";
+const KIMLER = ["Sen", "Claude", "Selcan Hanım"];
+const AY = ["Oca","Şub","Mar","Nis","May","Haz","Tem","Ağu","Eyl","Eki","Kas","Ara"];
+let tum = [], kim = "Hepsi", alan = "Hepsi";
+
+const bugun = new Date(); bugun.setHours(0,0,0,0);
+document.getElementById("bugun").textContent =
+  "Bugün " + bugun.getDate() + " " + AY[bugun.getMonth()] + " " + bugun.getFullYear();
+
+function esc(s) { return String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
+
+function oku(issue) {
+  const b = issue.body || "";
+  const son = (b.match(/Son tarih:\s*(\d{4}-\d{2}-\d{2})/) || [])[1] || null;
+  const metin = (b.match(/Tarih:\s*(.+)/) || [])[1] || "";
+  const not = (b.match(/Not:\s*(.+)/) || [])[1] || "";
+  const etiket = issue.labels.map(l => l.name);
+  let d = null;
+  if (son) { const [y,m,g] = son.split("-").map(Number); d = new Date(y, m-1, g); }
+  return { no: issue.number, baslik: issue.title, url: issue.html_url, bitti: issue.state === "closed",
+    tarih: d, tarihMetni: metin.trim(), not: not.trim(),
+    kim: etiket.filter(e => KIMLER.includes(e)), alan: etiket.find(e => !KIMLER.includes(e)) || "Diğer" };
+}
+
+async function yukle() {
+  const sakla = "isler-onbellek";
+  try {
+    let sayfa = 1, hepsi = [];
+    while (true) {
+      const r = await fetch(`https://api.github.com/repos/${REPO}/issues?state=all&per_page=100&page=${sayfa}`,
+        { headers: { Accept: "application/vnd.github+json" }, cache: "no-store" });
+      if (!r.ok) throw new Error(r.status === 403 ? "GitHub okuma sınırı doldu; birkaç dakika sonra yenileyin." : "GitHub'a ulaşılamadı (" + r.status + ").");
+      const veri = await r.json();
+      hepsi = hepsi.concat(veri.filter(i => !i.pull_request));
+      if (veri.length < 100) break;
+      sayfa++;
+    }
+    localStorage.setItem(sakla, JSON.stringify({ zaman: Date.now(), hepsi }));
+    tum = hepsi.map(oku);
+    document.getElementById("guncel").textContent = "Şimdi güncellendi";
+  } catch (e) {
+    const eski = JSON.parse(localStorage.getItem(sakla) || "null");
+    if (eski) {
+      tum = eski.hepsi.map(oku);
+      const dk = Math.round((Date.now() - eski.zaman) / 60000);
+      document.getElementById("guncel").textContent = dk + " dk önceki kopya";
+    } else {
+      document.getElementById("liste").innerHTML = `<p class="err">${esc(e.message)}</p>`;
+      document.getElementById("oran").textContent = "";
+      return;
+    }
+  }
+  filtreler(); ciz();
+}
+
+function dugmeler(id, secenekler, secili, ayarla) {
+  const kap = document.getElementById(id);
+  kap.innerHTML = "";
+  for (const s of secenekler) {
+    const b = document.createElement("button");
+    b.type = "button"; b.textContent = s; b.setAttribute("aria-pressed", s === secili);
+    b.onclick = () => { ayarla(s); filtreler(); ciz(); };
+    kap.appendChild(b);
+  }
+}
+
+function filtreler() {
+  dugmeler("f-kim", ["Hepsi", ...KIMLER], kim, v => kim = v);
+  const alanlar = [...new Set(tum.map(i => i.alan))].sort((a,b) => a.localeCompare(b, "tr"));
+  dugmeler("f-alan", ["Hepsi", ...alanlar], alan, v => alan = v);
+}
+
+function satir(i, sinif) {
+  const tarih = i.tarihMetni || (i.tarih ? i.tarih.getDate() + " " + AY[i.tarih.getMonth()] : "");
+  return `<li class="item ${sinif} ${i.bitti ? "done" : ""}">
+    <span class="box" aria-hidden="true">${i.bitti ? "✓" : ""}</span>
+    <div>
+      <div class="t"><span class="sr">${i.bitti ? "Tamamlandı: " : ""}</span>${esc(i.baslik)}</div>
+      ${i.not ? `<div class="note">${esc(i.not)}</div>` : ""}
+      <div class="meta">
+        ${tarih ? `<span class="chip date">${esc(tarih)}</span>` : ""}
+        ${i.kim.map(k => `<span class="chip who">${esc(k)}</span>`).join("")}
+        <span class="chip">${esc(i.alan)}</span>
+        <a href="${i.url}" target="_blank" rel="noopener">GitHub'da aç</a>
+      </div>
+    </div>
+  </li>`;
+}
+
+function bolum(baslik, liste, sinif) {
+  if (!liste.length) return "";
+  return `<h2 class="${sinif}">${baslik} <span class="n">${liste.length}</span></h2><ul>${liste.map(i => satir(i, sinif)).join("")}</ul>`;
+}
+
+function ciz() {
+  const gor = tum.filter(i => (kim === "Hepsi" || i.kim.includes(kim)) && (alan === "Hepsi" || i.alan === alan));
+  const toplam = gor.length, biten = gor.filter(i => i.bitti).length;
+  const yuzde = toplam ? Math.round(biten / toplam * 100) : 0;
+  document.querySelector("#bar > div").style.width = yuzde + "%";
+  document.getElementById("bar").setAttribute("aria-valuenow", yuzde);
+  document.getElementById("oran").textContent = `${biten} / ${toplam} tamamlandı (%${yuzde})`;
+
+  const sirala = (a, b) => (a.tarih || 0) - (b.tarih || 0) || a.no - b.no;
+  const acik = gor.filter(i => !i.bitti).sort(sirala);
+  const hafta = new Date(bugun); hafta.setDate(hafta.getDate() + 7);
+  const gec = acik.filter(i => i.tarih && i.tarih < bugun);
+  const bu = acik.filter(i => i.tarih && +i.tarih === +bugun);
+  const yakin = acik.filter(i => i.tarih && i.tarih > bugun && i.tarih <= hafta);
+  const sonra = acik.filter(i => i.tarih && i.tarih > hafta);
+  const tarihsiz = acik.filter(i => !i.tarih);
+  const biter = gor.filter(i => i.bitti).sort((a, b) => sirala(b, a));
+
+  let html = bolum("Gecikmiş", gec, "late") + bolum("Bugün", bu, "today") + bolum("Önümüzdeki 7 gün", yakin, "")
+    + bolum("Daha sonra", sonra, "") + bolum("Tarihi belli değil", tarihsiz, "");
+  if (!acik.length) html += `<p class="sub">Bu seçimde açık iş yok.</p>`;
+  if (biter.length) html += `<details><summary>Tamamlananlar (${biter.length})</summary><ul>${biter.map(i => satir(i, "")).join("")}</ul></details>`;
+  document.getElementById("liste").innerHTML = html;
+}
+
+yukle();
+</script>
+<style>.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}</style>
+</body>
+</html>
