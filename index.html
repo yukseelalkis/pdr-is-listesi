@@ -53,7 +53,6 @@
   details.detay { margin-top: 8px; }
   details.detay > summary { font: 600 .9rem system-ui, sans-serif; color: var(--sage); padding: 6px 0; min-height: 32px; }
   .detay h4 { font: 600 .95rem Georgia, serif; margin: 12px 0 4px; }
-  .detay h4:first-of-type { display: none; }
   .detay p, .detay li { font-size: .9rem; margin: 4px 0; }
   .detay ul { list-style: disc; padding-left: 20px; }
   .help { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px;
@@ -99,7 +98,8 @@ function oku(issue) {
   const son = (b.match(/Son tarih:\s*(\d{4}-\d{2}-\d{2})/) || [])[1] || null;
   const metin = (b.match(/Tarih:\s*(.+)/) || [])[1] || "";
   const not = (b.match(/Not:\s*(.+)/) || [])[1] || "";
-  const ayrinti = (b.split(/\r?\n## /)[1] || "").trim();
+  const bas = b.search(/(^|\r?\n)## /);
+  const ayrinti = bas < 0 ? "" : b.slice(bas).replace(/^\s*## /, "").trim();
   const etiket = issue.labels.map(l => l.name);
   let d = null;
   if (son) { const [y,m,g] = son.split("-").map(Number); d = new Date(y, m-1, g); }
@@ -178,7 +178,7 @@ function satir(i, sinif) {
     <div>
       <div class="t"><span class="sr">${i.bitti ? "Tamamlandı: " : ""}</span>${esc(i.baslik)}</div>
       ${i.not ? `<div class="note">${esc(i.not)}</div>` : ""}
-      ${i.ayrinti ? `<details class="detay"><summary>Bu yazıda ne olacak?</summary>${md(i.ayrinti)}</details>` : ""}
+      ${i.ayrinti ? `<details class="detay"><summary>Ayrıntılar</summary>${md(i.ayrinti)}</details>` : ""}
       <div class="meta">
         ${tarih ? `<span class="chip date">${esc(tarih)}</span>` : ""}
         ${i.kim.map(k => `<span class="chip who">${esc(k)}</span>`).join("")}
