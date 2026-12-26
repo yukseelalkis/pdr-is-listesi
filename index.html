@@ -55,6 +55,9 @@
   .detay h4 { font: 600 .95rem Georgia, serif; margin: 12px 0 4px; }
   .detay p, .detay li { font-size: .9rem; margin: 4px 0; }
   .detay ul { list-style: disc; padding-left: 20px; }
+  #reels-link { display: inline-block; margin-top: 12px; padding: 10px 16px; border-radius: 12px; background: var(--amber-soft);
+    color: var(--amber); font-weight: 600; text-decoration: none; }
+  #reels-link[hidden] { display: none; }
   .help { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px;
     font-size: .9rem; color: var(--muted); margin-top: 32px; }
   .help b { color: var(--ink); }
@@ -73,6 +76,7 @@
   <div class="filters" role="group" aria-label="Kişiye göre" id="f-kim"></div>
   <div class="filters" role="group" aria-label="Alana göre" id="f-alan"></div>
 
+  <p><a id="reels-link" href="?alan=Reels%20fikri" hidden onclick="event.preventDefault(); alan = REELS; filtreler(); ciz();"></a></p>
   <div id="liste" aria-live="polite"></div>
 
   <div class="help">
@@ -85,7 +89,9 @@
 const REPO = "yukseelalkis/pdr-is-listesi";
 const KIMLER = ["Sen", "Claude", "Selcan Hanım"];
 const AY = ["Oca","Şub","Mar","Nis","May","Haz","Tem","Ağu","Eyl","Eki","Kas","Ara"];
-let tum = [], kim = "Hepsi", alan = "Hepsi";
+const REELS = "Reels fikri";
+const prm = new URLSearchParams(location.search);
+let tum = [], kim = prm.get("kim") || "Hepsi", alan = prm.get("alan") || "Hepsi";
 
 const bugun = new Date(); bugun.setHours(0,0,0,0);
 document.getElementById("bugun").textContent =
@@ -195,7 +201,13 @@ function bolum(baslik, liste, sinif) {
 }
 
 function ciz() {
-  const gor = tum.filter(i => (kim === "Hepsi" || i.kim.includes(kim)) && (alan === "Hepsi" || i.alan === alan));
+  // Reels fikirleri ayrı sayfa gibi: "Hepsi"de görünmez, yalnız kendi düğmesiyle açılır.
+  const gor = tum.filter(i => (kim === "Hepsi" || i.kim.includes(kim))
+    && (alan === "Hepsi" ? i.alan !== REELS : i.alan === alan));
+  const reelsSay = tum.filter(i => i.alan === REELS && !i.bitti).length;
+  document.getElementById("reels-link").hidden = alan === REELS || !reelsSay;
+  document.getElementById("reels-link").textContent = `Reels fikirleri (${reelsSay}) →`;
+  history.replaceState(null, "", alan === "Hepsi" ? location.pathname : "?alan=" + encodeURIComponent(alan));
   const toplam = gor.length, biten = gor.filter(i => i.bitti).length;
   const yuzde = toplam ? Math.round(biten / toplam * 100) : 0;
   document.querySelector("#bar > div").style.width = yuzde + "%";
@@ -213,7 +225,7 @@ function ciz() {
   const biter = gor.filter(i => i.bitti).sort((a, b) => sirala(b, a));
 
   let html = bolum("Gecikmiş", gec, "late") + bolum("Bugün", bu, "today") + bolum("Önümüzdeki 7 gün", yakin, "")
-    + bolum("Daha sonra", sonra, "") + bolum("Tarihi belli değil", tarihsiz, "");
+    + bolum("Daha sonra", sonra, "") + bolum(alan === REELS ? "Fikirler (yapılınca işaretle)" : "Tarihi belli değil", tarihsiz, "");
   if (!acik.length) html += `<p class="sub">Bu seçimde açık iş yok.</p>`;
   if (biter.length) html += `<details><summary>Tamamlananlar (${biter.length})</summary><ul>${biter.map(i => satir(i, "")).join("")}</ul></details>`;
   document.getElementById("liste").innerHTML = html;
