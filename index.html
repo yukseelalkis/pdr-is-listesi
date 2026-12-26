@@ -50,6 +50,12 @@
   .meta a { color: var(--sage); font-weight: 600; margin-left: auto; padding: 4px 0; }
   details { margin-top: 28px; }
   summary { font: 600 1.1rem Georgia, serif; cursor: pointer; padding: 6px 0; }
+  details.detay { margin-top: 8px; }
+  details.detay > summary { font: 600 .9rem system-ui, sans-serif; color: var(--sage); padding: 6px 0; min-height: 32px; }
+  .detay h4 { font: 600 .95rem Georgia, serif; margin: 12px 0 4px; }
+  .detay h4:first-of-type { display: none; }
+  .detay p, .detay li { font-size: .9rem; margin: 4px 0; }
+  .detay ul { list-style: disc; padding-left: 20px; }
   .help { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px;
     font-size: .9rem; color: var(--muted); margin-top: 32px; }
   .help b { color: var(--ink); }
@@ -93,11 +99,12 @@ function oku(issue) {
   const son = (b.match(/Son tarih:\s*(\d{4}-\d{2}-\d{2})/) || [])[1] || null;
   const metin = (b.match(/Tarih:\s*(.+)/) || [])[1] || "";
   const not = (b.match(/Not:\s*(.+)/) || [])[1] || "";
+  const ayrinti = (b.split(/\r?\n## /)[1] || "").trim();
   const etiket = issue.labels.map(l => l.name);
   let d = null;
   if (son) { const [y,m,g] = son.split("-").map(Number); d = new Date(y, m-1, g); }
   return { no: issue.number, baslik: issue.title, url: issue.html_url, bitti: issue.state === "closed",
-    tarih: d, tarihMetni: metin.trim(), not: not.trim(),
+    tarih: d, tarihMetni: metin.trim(), not: not.trim(), ayrinti,
     kim: etiket.filter(e => KIMLER.includes(e)), alan: etiket.find(e => !KIMLER.includes(e)) || "Diğer" };
 }
 
@@ -149,6 +156,21 @@ function filtreler() {
   dugmeler("f-alan", ["Hepsi", ...alanlar], alan, v => alan = v);
 }
 
+// Issue gövdesindeki "## ..." bölümünü basit HTML'e çevirir (başlık, madde, kalın).
+function md(metin) {
+  const satirlar = metin.split(/\r?\n/);
+  satirlar[0] = "## " + satirlar[0];
+  let html = "", liste = false;
+  const kalin = s => esc(s).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>");
+  for (const s of satirlar) {
+    if (/^- /.test(s)) { if (!liste) { html += "<ul>"; liste = true; } html += `<li>${kalin(s.slice(2))}</li>`; continue; }
+    if (liste) { html += "</ul>"; liste = false; }
+    if (/^#{2,3} /.test(s)) html += `<h4>${kalin(s.replace(/^#+ /, ""))}</h4>`;
+    else if (s.trim()) html += `<p>${kalin(s)}</p>`;
+  }
+  return html + (liste ? "</ul>" : "");
+}
+
 function satir(i, sinif) {
   const tarih = i.tarihMetni || (i.tarih ? i.tarih.getDate() + " " + AY[i.tarih.getMonth()] : "");
   return `<li class="item ${sinif} ${i.bitti ? "done" : ""}">
@@ -156,6 +178,7 @@ function satir(i, sinif) {
     <div>
       <div class="t"><span class="sr">${i.bitti ? "Tamamlandı: " : ""}</span>${esc(i.baslik)}</div>
       ${i.not ? `<div class="note">${esc(i.not)}</div>` : ""}
+      ${i.ayrinti ? `<details class="detay"><summary>Bu yazıda ne olacak?</summary>${md(i.ayrinti)}</details>` : ""}
       <div class="meta">
         ${tarih ? `<span class="chip date">${esc(tarih)}</span>` : ""}
         ${i.kim.map(k => `<span class="chip who">${esc(k)}</span>`).join("")}
